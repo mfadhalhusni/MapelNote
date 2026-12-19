@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Sedang offline — Materi Guru</title>
+    <meta name="theme-color" content="#4F46E5">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+    <link rel="stylesheet" href="assets/css/app.css">
+    <style>
+        /* Gaya khusus halaman offline (hanya CSS statis, tanpa data PHP). */
+        .offline-gambar {
+            display: block;
+            width: 96px;
+            height: 96px;
+            margin: 0 auto 16px;
+        }
+        .offline-aksi { margin-top: 8px; }
+    </style>
+</head>
+<body class="layar-setup">
+<main class="setup">
+    <img class="offline-gambar" src="assets/icons/offline.svg" alt="" width="96" height="96">
+
+    <h1 class="pin-judul">Sedang offline</h1>
+    <p class="pin-sub">Materi tidak bisa dimuat tanpa koneksi internet.</p>
+
+    <p class="catatan-kotak">
+        Halaman materi sengaja tidak disimpan di cache supaya data tetap terlindungi PIN.
+        Sambungkan kembali internet, lalu muat ulang halaman.
+    </p>
+
+    <div class="offline-aksi">
+        <a class="btn btn--indigo btn--blok" href="index.php">Coba lagi</a>
+    </div>
+
+    <p class="pin-catatan">
+        Tips: aplikasi ini bisa dipasang di layar utama HP (menu browser → “Tambahkan ke layar utama”).
+    </p>
+</main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Kredensial database — dibuat di server, tidak pernah di-commit.
+inc/config.php
+
+# Berkas sementara / lokal
+*.log
+*.bak
+*.old
+.DS_Store
+Thumbs.db
