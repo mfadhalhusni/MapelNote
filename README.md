@@ -1,9 +1,10 @@
-# Mapel Note — “Materi Guru”
+# Skapsya Note
 
 Penyimpanan link materi ajar milik guru. Gaya sederhana seperti catatan Notion, tapi lebih hidup.
 PHP 8 native + MySQL/MariaDB (PDO + prepared statement), CSS & JavaScript tanpa build step, siap di-install sebagai PWA.
 
 - **Tanpa composer, tanpa npm.** Cukup unggah berkas ke cPanel.
+- **Panel admin di `/admin`.** Ganti PIN aplikasi dan ganti username/sandi admin — tanpa perlu PIN lama.
 - **Kelas X, XI, XII.** Setelah memilih mapel, pilih kelas dulu; setiap kelas punya semester Ganjil/Genap sendiri.
 - **Link per pertemuan bebas.** Satu pertemuan boleh punya 1, 2, 5 link — tambah & hapus barisnya sesuka hati.
 - **Satu PIN untuk semua pengunjung.** Disimpan sebagai `password_hash`, bukan teks biasa.
@@ -24,7 +25,7 @@ mapelnote/
 ├── setup.php                  # SEKALI PAKAI: membuat PIN pertama (hapus setelah dipakai)
 ├── mapel.php                  # satu mapel: pilih Kelas X/XI/XII → card Ganjil & Genap
 ├── materi.php                 # daftar pertemuan per kelas+semester + bottom sheet tambah/ubah
-├── ganti_pin.php              # halaman ganti PIN (wajib PIN lama)
+├── admin.php                  # panel admin (/admin): buat akun, masuk, ganti PIN & kredensial
 ├── offline.html               # halaman ramah saat offline
 ├── manifest.json              # manifest PWA
 ├── sw.js                      # service worker (hanya aset statis)
@@ -36,8 +37,7 @@ mapelnote/
 │   ├── materi_hapus.php       # hapus materi + tautan, rapikan nomor urut
 │   ├── materi_urutan.php      # naik / turun satu langkah
 │   ├── pin_cek.php            # periksa PIN (rate limit 5x / 15 menit)
-│   ├── logout.php             # kunci sekarang (hancurkan sesi)
-│   └── ganti_pin.php          # ganti PIN (wajib PIN lama)
+│   └── logout.php             # kunci sekarang (hancurkan sesi)
 │
 ├── inc/                       # di luar akses web (diblokir .htaccess)
 │   ├── .htaccess              # Require all denied
@@ -46,7 +46,7 @@ mapelnote/
 │   ├── db.php                 # konfigurasi + koneksi PDO tunggal
 │   ├── helpers.php            # escape, validasi, kelas, tautan, ikon, potongan HTML
 │   ├── csrf.php               # token CSRF untuk semua form & endpoint
-│   ├── auth.php               # sesi, PIN, rate limit, pelindung halaman, ganti PIN
+│   ├── auth.php               # sesi, PIN, akun admin, rate limit, pelindung halaman
 │   ├── header.php             # kerangka atas halaman
 │   └── footer.php             # dialog konfirmasi, toast, pemanggilan skrip
 │
@@ -69,8 +69,9 @@ mapelnote/
 │
 └── sql/
     ├── .htaccess              # Require all denied
-    ├── schema.sql             # skema baru: 5 tabel + data contoh
-    └── upgrade-kelas-tautan.sql  # migrasi dari versi lama (1 link, tanpa kelas)
+    ├── schema.sql             # skema baru: 6 tabel + data contoh
+    ├── upgrade-kelas-tautan.sql  # migrasi: kelas X/XI/XII + banyak tautan
+    └── upgrade-admin.sql      # migrasi: tabel percobaan_admin (fitur /admin)
 ```
 
 ---
@@ -102,7 +103,7 @@ Semua fitur berjalan tanpa composer, npm, atau build step.
 
 1. cPanel → **phpMyAdmin** → pilih database `namacpanel_mapelnote` di panel kiri.
 2. Tab **Import** → **Choose File** → pilih `sql/schema.sql` → **Go**.
-3. Pastikan muncul pesan sukses dan **5 tabel** terbentuk: `mapel`, `materi`, `tautan`, `pengaturan`, `percobaan_pin`.
+3. Pastikan muncul pesan sukses dan **6 tabel** terbentuk: `mapel`, `materi`, `tautan`, `pengaturan`, `percobaan_pin`, `percobaan_admin`.
 4. Data contoh otomatis terisi: 5 mapel + 7 materi Storyboard (kelas X ada 4 pertemuan, XI 2, XII 1) dan 11 tautan — Pertemuan 1 punya 2 link, Pertemuan 4 punya 3 link. Hapus/ubah bila tidak diperlukan.
 
 > Ingin mulai kosong? Jalankan di tab **SQL**:
@@ -121,7 +122,9 @@ Versi lama hanya punya satu link per materi dan belum ada kelas. **Jangan** impo
    ```sql
    UPDATE materi SET kelas = 'XI' WHERE id IN (5, 6);
    ```
-5. Unggah berkas aplikasi versi baru (PHP/CSS/JS), lalu naikkan `CACHE` di `sw.js`.
+5. Unggah berkas aplikasi versi baru (PHP/CSS/JS). Fitur `/admin` butuh satu langkah tambahan: jalankan `sql/upgrade-admin.sql` (hanya membuat tabel `percobaan_admin`).
+6. Hapus `ganti_pin.php` dan `api/ganti_pin.php` bila masih ada di server — keduanya sudah diganti halaman `/admin`.
+7. Naikkan `CACHE` di `sw.js` bila CSS/JS ikut berubah.
 
 ### 3.3 Siapkan `inc/config.php`
 
@@ -136,7 +139,7 @@ return [
     'db_user'  => 'namacpanel_mapel',
     'db_sandi' => 'sandi-dari-cpanel',
 
-    'nama_aplikasi' => 'Materi Guru',
+    'nama_aplikasi' => 'Skapsya Note',
     'zona_waktu'    => 'Asia/Jakarta',
 ];
 ```
@@ -158,14 +161,16 @@ return [
    ```
 4. Periksa permission: folder `755`, berkas `644`. Pastikan `.htaccess` benar-benar terunggah (File Manager → **Settings** → aktifkan *Show Hidden Files*).
 
-### 3.5 Buat PIN pertama
+### 3.5 Buat PIN aplikasi & akun admin
 
 1. Buka `https://domain-anda.com/setup.php` (atau `https://domain-anda.com/mapelnote/setup.php`).
 2. Masukkan PIN **4–6 digit** (PIN seperti `1234`, `1111`, `0000` ditolak karena terlalu mudah ditebak), lalu ulangi.
 3. Setelah muncul “PIN berhasil dibuat”, **HAPUS `setup.php`**:
    File Manager → klik kanan `setup.php` → **Delete**.
    Jika tidak dihapus, halaman itu tetap menolak akses, tetapi menghapusnya adalah langkah wajib.
-4. Buka `https://domain-anda.com/pin.php`, masukkan PIN, dan mulai menambah mapel.
+4. Buka `https://domain-anda.com/admin` → form **Buat akun admin**. Masukkan PIN aplikasi yang baru dibuat, tentukan **username admin** (3–32 karakter: huruf, angka, titik, garis bawah, atau strip) dan **sandi** (6–72 karakter; `admin`, `123456`, `password`, `sandi rahasia`, `qwerty` ditolak), lalu ulangi sandinya.
+5. Setelah akun admin ada, `/admin` menampilkan panel: ganti **PIN aplikasi**, ganti **username & sandi admin**, dan **keluar**. Ganti PIN di sini tidak meminta PIN lama — cukup login admin.
+6. Buka `https://domain-anda.com/pin.php`, masukkan PIN, dan mulai menambah mapel.
 
 ### 3.6 Aktifkan HTTPS (wajib untuk PWA)
 
@@ -183,7 +188,7 @@ return [
 
 ### 3.7 Perbarui berkas (opsional)
 
-Saat memperbarui CSS/JS: naikkan `CACHE = 'materi-guru-v2'` di `sw.js`, lalu unggah ulang. Pengunjung akan menerima versi baru pada pembukaan berikutnya.
+Saat memperbarui CSS/JS: naikkan `CACHE = 'skapsya-note-v1'` di `sw.js` (mis. menjadi `skapsya-note-v2`), lalu unggah ulang. Pengunjung akan menerima versi baru pada pembukaan berikutnya.
 
 ---
 
@@ -192,10 +197,10 @@ Saat memperbarui CSS/JS: naikkan `CACHE = 'materi-guru-v2'` di `sw.js`, lalu ung
 | Halaman | Fungsi |
 |---|---|
 | `pin.php` | Masuk dengan PIN. Keypad atau keyboard fisik. Terkunci 15 menit setelah 5 kali salah. |
-| `index.php` | Beranda: grid mapel, tombol **+ Tambah mapel**, kolom cari (nama mapel **atau** judul materi), tombol gembok, tautan Ganti PIN. |
+| `index.php` | Beranda: grid mapel, tombol **+ Tambah mapel**, kolom cari (nama mapel **atau** judul materi), tombol gembok, tautan **Admin**. |
 | `mapel.php?id=X` | Tiga kartu **Kelas X / XI / XII** (masing-masing dengan jumlah pertemuan), lalu dua card besar Semester Ganjil/Genap untuk kelas terpilih, bagian “Baru ditambahkan”, serta Ubah/Hapus mapel. |
 | `materi.php?mapel=X&kelas=XI&smt=ganjil` | Daftar pertemuan pada kelas + semester itu, segmented control Ganjil/Genap, dan tombol mengambang **+ Tambah**. |
-| `ganti_pin.php` | Ganti PIN (wajib PIN lama). |
+| `/admin` | Panel admin. Tanpa akun: form **Buat akun admin** (butuh PIN aplikasi). Sudah ada akun: form **Masuk admin** (username + sandi), lalu panel ganti PIN aplikasi / ganti kredensial admin / keluar. Terkunci 15 menit setelah 5 kali gagal login. |
 
 **Alur:** beranda → pilih mapel → pilih **Kelas (X/XI/XII)** → pilih **Semester (Ganjil/Genap)** → daftar pertemuan. Setiap kelas punya daftar pertemuannya sendiri, jadi materi kelas X tidak tercampur dengan kelas XI.
 
@@ -261,11 +266,15 @@ Lakukan di HP (mode incognito agar bersih) dan di desktop.
 - [ ] Buka `inc/config.php` dan `sql/schema.sql` lewat browser → **403 Forbidden**.
 - [ ] Kirim POST API tanpa token CSRF (mis. lewat DevTools/curl) → ditolak “Sesi kedaluwarsa…”.
 - [ ] Kirim GET ke `api/mapel_hapus.php` → 405 “Metode tidak diizinkan”.
-- [ ] Ganti PIN dengan PIN lama **salah** → ditolak; dengan PIN baru yang konfirmasinya beda → ditolak; dengan benar → PIN baru berlaku, PIN lama tidak.
+- [ ] `/admin` sebelum akun admin dibuat → form **Buat akun admin**; PIN aplikasi salah → ditolak; sandi terlalu pendek/terlalu mudah → ditolak; konfirmasi sandi beda → ditolak.
+- [ ] Setelah akun dibuat → panel admin tampil; **ganti PIN** dari panel → PIN baru berlaku di `pin.php`, PIN lama tidak (tanpa diminta PIN lama).
+- [ ] **Ganti kredensial admin** dengan sandi sekarang salah → ditolak; dengan benar → username/sandi baru berlaku, yang lama tidak.
+- [ ] **Keluar** dari admin → form masuk tampil; salah sandi 5 kali → “Terlalu banyak percobaan login admin. Coba lagi dalam 15 menit.” dan sandi benar pun ditolak.
+- [ ] `ganti_pin.php` (versi lama) sudah tidak ada di server → 404/403.
 - [ ] Judul materi berisi `<script>` → tampil sebagai teks (tidak dieksekusi).
 
 ### PWA & offline
-- [ ] Kunjungi lewat **HTTPS**, lalu menu browser → **Tambahkan ke layar utama** / **Install app**; ikon dan nama “Materi Guru” benar.
+- [ ] Kunjungi lewat **HTTPS**, lalu menu browser → **Tambahkan ke layar utama** / **Install app**; ikon dan nama “Skapsya” / “Skapsya Note” benar.
 - [ ] Buka aplikasi dari layar utama → tampil tanpa address bar (standalone), tetap meminta PIN.
 - [ ] Di DevTools → **Application → Service Workers**: status *activated*.
 - [ ] Di DevTools → **Application → Cache Storage**: hanya berisi `app.css`, `app.js`, ikon, `manifest.json`, `offline.html` — **tidak ada** berkas `.php`/data materi.
@@ -296,8 +305,9 @@ mapel (1) ──< materi (banyak) ──< tautan (banyak)
 ### Sesi dan PIN
 - `session.cookie_lifetime = 0` (cookie sesi hilang saat browser ditutup), `SessionIdle` 30 menit.
 - Cookie `HttpOnly`, `SameSite=Strict`, dan `Secure` otomatis saat HTTPS.
-- `session_regenerate_id(true)` setiap login & ganti PIN (mencegah session fixation).
+- `session_regenerate_id(true)` setiap login PIN, login admin, dan ganti kredensial (mencegah session fixation).
 - PIN disimpan di tabel `pengaturan` (`pin_hash` = hasil `password_hash`, `pin_panjang` = 4–6).
+- Akun admin disimpan di tabel `pengaturan` (`admin_user` huruf kecil, `admin_sandi` = `password_hash`); perbandingan username memakai `hash_equals`, dan login admin punya kunci sendiri 5 kali salah / 15 menit di tabel `percobaan_admin`.
 - Rate limit: tabel `percobaan_pin` menyimpan IP + waktu. 5 kegagalan dalam 15 menit → kunci 15 menit. Catatan lebih dari 1 hari dibersihkan otomatis.
 
 ### Keamanan
@@ -320,8 +330,9 @@ mapel (1) ──< materi (banyak) ──< tautan (banyak)
 | Ikon mapel | tambah berkas SVG baru di `assets/icons/`, daftarkan di `ikon_tersedia()` |
 | Daftar kelas (X/XI/XII) | fungsi `kelas_tersedia()` di `inc/helpers.php` **dan** `ENUM` di `sql/schema.sql` |
 | Batas PIN salah / durasi kunci | konstanta `PIN_MAKS_SALAH`, `PIN_JENDELA_DETIK` di `inc/auth.php` |
+| Batas login admin salah / sesi admin | konstanta `ADMIN_MAKS_SALAH`, `ADMIN_JENDELA_DETIK`, `ADMIN_IDLE_DETIK` di `inc/auth.php` |
 | Batas idle sesi | konstanta `SESI_IDLE_DETIK` di `inc/auth.php` |
-| Nama aplikasi | `nama_aplikasi` di `inc/config.php` + `manifest.json` + teks di halaman PIN |
+| Nama aplikasi | `nama_aplikasi` di `inc/config.php` **dan** `name`/`short_name` di `manifest.json`; judul tiap halaman diambil dari `inc/header.php` & `pin.php`, teks `offline.html` |
 
 ---
 
@@ -336,6 +347,10 @@ mapel (1) ──< materi (banyak) ──< tautan (banyak)
 | Aset lama masih muncul setelah update | Naikkan versi `CACHE` di `sw.js`, lalu *hard reload*. |
 | PIN lupa | Buka phpMyAdmin → tabel `pengaturan` → hapus baris `pin_hash` dan `pin_panjang` → unggah ulang `setup.php` → buat PIN baru → **hapus lagi** `setup.php`. |
 | Terkunci 15 menit karena salah PIN | Tunggu 15 menit, atau hapus baris di tabel `percobaan_pin` lewat phpMyAdmin. |
+| Lupa sandi admin | `/admin` tetap bisa dibuka. Buka phpMyAdmin → tabel `pengaturan` → hapus baris `admin_user` dan `admin_sandi` → `/admin` kembali menampilkan form **Buat akun admin** (butuh PIN aplikasi). |
+| Terkunci karena salah login admin | Tunggu 15 menit, atau hapus baris di tabel `percobaan_admin`. |
+| `/admin` tampil 404 | `mod_rewrite` tidak aktif atau `.htaccess` tidak terunggah. Buka langsung `admin.php` — hasilnya sama, atau aktifkan `mod_rewrite`. |
+| `Table 'percobaan_admin' doesn't exist` | Server lama belum dimigrasi. Jalankan `sql/upgrade-admin.sql`. |
 | `Duplicate column name 'kelas'` saat import | Skrip migrasi dijalankan dua kali. Cek phpMyAdmin: bila kolom `kelas` dan tabel `tautan` sudah ada, migrasi sudah selesai — tidak perlu dijalankan lagi. |
 | `Unknown column 'url' in ...` setelah update | Data lama belum dimigrasi. Jalankan `sql/upgrade-kelas-tautan.sql` (setelah backup). |
 | Daftar materi kosong padahal ada isinya | Materi lama masuk ke **Kelas X**. Pindahkan dengan `UPDATE materi SET kelas = 'XI' WHERE …;` atau buka kelas yang benar dari halaman mapel. |

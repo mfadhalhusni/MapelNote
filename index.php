@@ -82,7 +82,7 @@ require __DIR__ . '/inc/header.php';
 <p class="kosong-cari" id="kosong-cari" hidden>Tidak ada hasil. Coba kata kunci lain.</p>
 
 <div class="tautan-bawah">
-    <a class="tautan-kecil" href="ganti_pin.php"><?= ikon('gembok') ?> Ganti PIN</a>
+    <a class="tautan-kecil" href="admin"><?= ikon('gembok') ?> Admin</a>
 </div>
 
 <div class="tirai" data-tirai hidden></div>

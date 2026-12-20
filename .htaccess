@@ -1,5 +1,5 @@
 # =====================================================================
-# Mapel Note — konfigurasi Apache untuk shared hosting cPanel
+# Skapsya Note — konfigurasi Apache untuk shared hosting cPanel
 # =====================================================================
 
 Options -Indexes
@@ -42,6 +42,10 @@ AddDefaultCharset UTF-8
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^(inc|sql)/ - [F,L]
+
+    # URL cantik: /admin  -> admin.php  (juga /admin/)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^admin/?$ admin.php [L]
 </IfModule>
 
 # --- Cache aset statis ---

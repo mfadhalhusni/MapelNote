@@ -39,7 +39,7 @@ function konfigurasi(): array
         'db_nama'       => '',
         'db_user'       => '',
         'db_sandi'      => '',
-        'nama_aplikasi' => 'Materi Guru',
+        'nama_aplikasi' => 'Skapsya Note',
         'zona_waktu'    => 'Asia/Jakarta',
     ];
 

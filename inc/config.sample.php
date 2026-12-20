@@ -20,7 +20,7 @@ return [
     'db_sandi' => 'GANTI_DENGAN_SANDI_DATABASE',
 
     // --- Identitas aplikasi ---
-    'nama_aplikasi' => 'Materi Guru',
+    'nama_aplikasi' => 'Skapsya Note',
 
     // --- Zona waktu untuk tampilan tanggal ("2 jam lalu") ---
     'zona_waktu' => 'Asia/Jakarta',

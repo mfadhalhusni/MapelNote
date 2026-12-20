@@ -1,5 +1,5 @@
 /* =====================================================================
-   Mapel Note — "Materi Guru"
+   Skapsya Note
    assets/js/app.js — JavaScript vanilla, tanpa library.
 
    Isi:

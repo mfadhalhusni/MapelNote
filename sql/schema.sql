@@ -1,5 +1,5 @@
 -- =====================================================================
--- Mapel Note — "Materi Guru"
+-- Skapsya Note
 -- Skema database MySQL / MariaDB (utf8mb4)
 --
 -- Struktur: Mapel → Kelas (X/XI/XII) → Semester (ganjil/genap) → Materi
@@ -9,6 +9,9 @@
 --   1. Pilih database yang sudah dibuat di cPanel.
 --   2. Tab "Import" -> pilih berkas sql/schema.sql -> Go.
 --   3. Hapus/ubah data contoh bila tidak diperlukan.
+--
+-- Akun admin (/admin) TIDAK diisi lewat SQL: buka halaman /admin sekali,
+-- masukkan PIN aplikasi, lalu tentukan username + sandi admin di sana.
 --
 -- Sudah pernah memasang versi lama (satu link per materi, tanpa kelas)?
 -- Jangan pakai berkas ini. Pakai sql/upgrade-kelas-tautan.sql.
@@ -22,6 +25,7 @@ DROP TABLE IF EXISTS `materi`;
 DROP TABLE IF EXISTS `mapel`;
 DROP TABLE IF EXISTS `pengaturan`;
 DROP TABLE IF EXISTS `percobaan_pin`;
+DROP TABLE IF EXISTS `percobaan_admin`;
 
 -- ---------------------------------------------------------------------
 -- Mata pelajaran
@@ -87,6 +91,17 @@ CREATE TABLE `percobaan_pin` (
   `waktu` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_percobaan_ip_waktu` (`ip`, `waktu`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- Percobaan login admin gagal (maks 5 kali / 15 menit / IP)
+-- ---------------------------------------------------------------------
+CREATE TABLE `percobaan_admin` (
+  `id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `ip`    VARCHAR(45) NOT NULL,
+  `waktu` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_percobaan_admin_ip_waktu` (`ip`, `waktu`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================================

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Mapel Note — MIGRASI untuk instalasi yang sudah ada
+-- Skapsya Note — MIGRASI untuk instalasi yang sudah ada
 -- Menambah fitur:
 --   1. Kelas X / XI / XII pada setiap materi
 --   2. Banyak tautan per pertemuan (tabel `tautan`)

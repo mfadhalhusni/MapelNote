@@ -17,6 +17,10 @@ const SESI_IDLE_DETIK   = 1800; // 30 menit tanpa aktivitas
 const PIN_MAKS_SALAH    = 5;    // maksimal percobaan salah per IP
 const PIN_JENDELA_DETIK = 900;  // jendela & durasi kunci: 15 menit
 
+const ADMIN_MAKS_SALAH   = 5;    // maksimal login admin gagal per IP
+const ADMIN_JENDELA_DETIK = 900; // kunci 15 menit setelah 5 kali gagal
+const ADMIN_IDLE_DETIK   = 900;  // sesi admin berakhir setelah 15 menit diam
+
 /**
  * Nyalakan sesi dengan konfigurasi cookie yang aman.
  */
@@ -343,31 +347,260 @@ function wajib_masuk_api(): void
 }
 
 /* =====================================================================
-   GANTI PIN
+   ADMIN — username + sandi (pengganti halaman Ganti PIN)
    ===================================================================== */
 
-/**
- * Ubah PIN: wajib PIN lama benar, PIN baru 4–6 digit, konfirmasi sama.
- * Dipakai halaman ganti_pin.php dan endpoint api/ganti_pin.php.
- */
-function proses_ganti_pin(string $lama, string $baru, string $ulangi): array
+/** Username admin tersimpan (null bila belum dibuat). */
+function admin_user(): ?string
 {
-    if (!sudah_masuk()) {
-        return ['ok' => false, 'pesan' => 'Sesi berakhir. Masukkan PIN lagi.', 'masuk' => false];
+    $user = pengaturan_ambil('admin_user');
+    $user = $user === null ? '' : trim($user);
+
+    return $user === '' ? null : $user;
+}
+
+/** Hash sandi admin (null bila belum dibuat). */
+function admin_sandi_hash(): ?string
+{
+    $hash = pengaturan_ambil('admin_sandi');
+    return ($hash === null || $hash === '') ? null : $hash;
+}
+
+/** Apakah akun admin sudah dibuat? */
+function admin_sudah_ada(): bool
+{
+    return admin_user() !== null && admin_sandi_hash() !== null;
+}
+
+/** Simpan username + sandi admin (sandi di-hash). */
+function simpan_admin(string $user, string $sandi): void
+{
+    pengaturan_simpan('admin_user', huruf_kecil(trim($user)));
+    pengaturan_simpan('admin_sandi', password_hash($sandi, PASSWORD_DEFAULT));
+}
+
+/** IP pengunjung untuk rate limit admin. */
+function catat_gagal_admin(): void
+{
+    $pdo = db();
+    $st  = $pdo->prepare('INSERT INTO percobaan_admin (ip, waktu) VALUES (?, ?)');
+    $st->execute([ip_klien(), date('Y-m-d H:i:s')]);
+
+    // Bersihkan catatan lama (lebih dari 1 hari).
+    $st = $pdo->prepare('DELETE FROM percobaan_admin WHERE waktu < ?');
+    $st->execute([date('Y-m-d H:i:s', time() - 86400)]);
+}
+
+/** Hapus catatan gagal setelah berhasil masuk. */
+function hapus_percobaan_admin(): void
+{
+    $st = db()->prepare('DELETE FROM percobaan_admin WHERE ip = ?');
+    $st->execute([ip_klien()]);
+}
+
+/** Status kunci login admin untuk IP saat ini. */
+function status_kunci_admin(): array
+{
+    $batas = date('Y-m-d H:i:s', time() - ADMIN_JENDELA_DETIK);
+    $st    = db()->prepare(
+        'SELECT COUNT(*) AS jumlah, MIN(waktu) AS terlama
+           FROM percobaan_admin
+          WHERE ip = ? AND waktu > ?'
+    );
+    $st->execute([ip_klien(), $batas]);
+    $baris = $st->fetch() ?: ['jumlah' => 0, 'terlama' => null];
+
+    $jumlah = (int) $baris['jumlah'];
+    $sisa   = 0;
+    if ($jumlah >= ADMIN_MAKS_SALAH && !empty($baris['terlama'])) {
+        $sisa = max(0, (int) strtotime((string) $baris['terlama']) + ADMIN_JENDELA_DETIK - time());
+    }
+
+    return [
+        'percobaan'  => $jumlah,
+        'terkunci'   => $sisa > 0,
+        'sisa_detik' => $sisa,
+        'menit'      => (int) ceil($sisa / 60),
+    ];
+}
+
+/** Pesan saat username/sandi admin salah. */
+function pesan_gagal_admin(): array
+{
+    $kunci = status_kunci_admin();
+    if ($kunci['terkunci']) {
+        return pesan_terkunci_admin($kunci);
+    }
+
+    $sisa = max(0, ADMIN_MAKS_SALAH - $kunci['percobaan']);
+    return [
+        'ok'     => false,
+        'sisa'   => $sisa,
+        'pesan'  => 'Username atau sandi admin salah.' . ($sisa > 0 ? ' Sisa ' . $sisa . ' percobaan.' : ''),
+    ];
+}
+
+/** Pesan saat login admin terkunci. */
+function pesan_terkunci_admin(array $kunci): array
+{
+    $menit = max(1, (int) $kunci['menit']);
+    return [
+        'ok'         => false,
+        'terkunci'   => true,
+        'sisa_detik' => (int) $kunci['sisa_detik'],
+        'pesan'      => 'Terlalu banyak percobaan login admin. Coba lagi dalam ' . $menit . ' menit.',
+    ];
+}
+
+/** Validasi username & sandi admin baru. Mengembalikan pesan galat ('' = valid). */
+function validasi_kredensial_admin(string $user, string $sandi, string $ulangi): string
+{
+    if (!preg_match('/^[A-Za-z0-9._-]{3,32}$/', trim($user))) {
+        return 'Username 3–32 karakter: huruf, angka, titik, garis bawah, atau strip.';
+    }
+    if (strlen($sandi) < 6) {
+        return 'Sandi minimal 6 karakter.';
+    }
+    if (strlen($sandi) > 72) {
+        return 'Sandi maksimal 72 karakter.';
+    }
+    if ($sandi !== $ulangi) {
+        return 'Konfirmasi sandi tidak sama.';
+    }
+    if (in_array(huruf_kecil($sandi), ['admin', '123456', 'password', 'sandirahasia', 'qwerty'], true)) {
+        return 'Sandi terlalu mudah ditebak. Gunakan kombinasi lain.';
+    }
+
+    return '';
+}
+
+/** Apakah sesi admin sedang terbuka? */
+function admin_sudah_masuk(): bool
+{
+    return ($_SESSION['admin'] ?? false) === true;
+}
+
+/** Perbarui & periksa batas idle sesi admin (15 menit). */
+function admin_cek_aktif(): bool
+{
+    $terakhir = (int) ($_SESSION['admin_terakhir'] ?? 0);
+    if ($terakhir > 0 && (time() - $terakhir) > ADMIN_IDLE_DETIK) {
+        return false;
+    }
+    if (admin_sudah_masuk()) {
+        $_SESSION['admin_terakhir'] = time();
+    }
+    return true;
+}
+
+/** Tutup sesi admin saja (sesi PIN aplikasi tidak diganggu). */
+function admin_keluar(): void
+{
+    unset($_SESSION['admin'], $_SESSION['admin_terakhir']);
+}
+
+/**
+ * Buat akun admin pertama. Wajib tahu PIN aplikasi agar hanya pemilik
+ * yang bisa mendaftarkan akun.
+ */
+function proses_buat_admin(string $pin, string $user, string $sandi, string $ulangi): array
+{
+    if (admin_sudah_ada()) {
+        return ['ok' => false, 'pesan' => 'Akun admin sudah ada. Silakan masuk.'];
+    }
+    if (!pin_sudah_ada()) {
+        return ['ok' => false, 'pesan' => 'Buat PIN aplikasi dulu lewat setup.php.'];
     }
 
     $kunci = status_kunci();
     if ($kunci['terkunci']) {
         return pesan_terkunci($kunci);
     }
-
-    if (!preg_match('/^[0-9]{4,6}$/', $lama)) {
+    if (!preg_match('/^[0-9]{4,6}$/', $pin) || !password_verify($pin, (string) pin_hash())) {
         catat_gagal_pin();
-        return ['ok' => false, 'pesan' => 'PIN lama tidak sesuai.'];
+        return ['ok' => false, 'pesan' => 'PIN aplikasi tidak sesuai.'];
     }
-    if (!password_verify($lama, (string) pin_hash())) {
-        catat_gagal_pin();
-        return ['ok' => false, 'pesan' => 'PIN lama tidak sesuai.'];
+
+    $galat = validasi_kredensial_admin($user, $sandi, $ulangi);
+    if ($galat !== '') {
+        return ['ok' => false, 'pesan' => $galat];
+    }
+
+    simpan_admin($user, $sandi);
+    hapus_percobaan_pin();
+    hapus_percobaan_admin();
+
+    session_regenerate_id(true);
+    $_SESSION['admin']          = true;
+    $_SESSION['admin_terakhir'] = time();
+
+    return ['ok' => true, 'pesan' => 'Akun admin dibuat.'];
+}
+
+/** Masuk sebagai admin dengan username + sandi. */
+function proses_masuk_admin(string $user, string $sandi): array
+{
+    if (!admin_sudah_ada()) {
+        return ['ok' => false, 'pesan' => 'Akun admin belum dibuat.'];
+    }
+
+    $kunci = status_kunci_admin();
+    if ($kunci['terkunci']) {
+        return pesan_terkunci_admin($kunci);
+    }
+
+    $userBenar  = (string) admin_user();
+    $hash       = (string) admin_sandi_hash();
+    $cocokUser  = hash_equals(huruf_kecil($userBenar), huruf_kecil(trim($user)));
+    $cocokSandi = password_verify($sandi, $hash);
+
+    if ($cocokUser && $cocokSandi) {
+        if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
+            simpan_admin($userBenar, $sandi);
+        }
+        hapus_percobaan_admin();
+        session_regenerate_id(true);
+        $_SESSION['admin']          = true;
+        $_SESSION['admin_terakhir'] = time();
+
+        return ['ok' => true, 'pesan' => 'Berhasil masuk sebagai admin.'];
+    }
+
+    catat_gagal_admin();
+    return pesan_gagal_admin();
+}
+
+/** Ganti username & sandi admin (wajib sandi admin sekarang). */
+function proses_ganti_kredensial_admin(string $sandiSekarang, string $user, string $sandi, string $ulangi): array
+{
+    if (!admin_sudah_masuk()) {
+        return ['ok' => false, 'pesan' => 'Masuk sebagai admin dulu.', 'masuk' => false];
+    }
+    if (!password_verify($sandiSekarang, (string) admin_sandi_hash())) {
+        return ['ok' => false, 'pesan' => 'Sandi admin sekarang tidak sesuai.'];
+    }
+
+    $galat = validasi_kredensial_admin($user, $sandi, $ulangi);
+    if ($galat !== '') {
+        return ['ok' => false, 'pesan' => $galat];
+    }
+
+    simpan_admin($user, $sandi);
+    session_regenerate_id(true);
+    $_SESSION['admin']          = true;
+    $_SESSION['admin_terakhir'] = time();
+
+    return ['ok' => true, 'pesan' => 'Username & sandi admin diperbarui.'];
+}
+
+/** Ganti PIN aplikasi dari panel admin (tanpa PIN lama). */
+function proses_ganti_pin_admin(string $baru, string $ulangi): array
+{
+    if (!admin_sudah_masuk()) {
+        return ['ok' => false, 'pesan' => 'Masuk sebagai admin dulu.', 'masuk' => false];
+    }
+    if (!pin_sudah_ada()) {
+        return ['ok' => false, 'pesan' => 'PIN aplikasi belum dibuat.'];
     }
     if (!preg_match('/^[0-9]{4,6}$/', $baru)) {
         return ['ok' => false, 'pesan' => 'PIN baru harus 4–6 digit angka.'];
@@ -375,13 +608,30 @@ function proses_ganti_pin(string $lama, string $baru, string $ulangi): array
     if ($baru !== $ulangi) {
         return ['ok' => false, 'pesan' => 'Konfirmasi PIN baru tidak sama.'];
     }
+    if (in_array($baru, ['1234', '12345', '123456', '0000', '1111'], true)) {
+        return ['ok' => false, 'pesan' => 'PIN terlalu mudah ditebak. Gunakan angka lain.'];
+    }
     if (password_verify($baru, (string) pin_hash())) {
-        return ['ok' => false, 'pesan' => 'PIN baru harus berbeda dari PIN lama.'];
+        return ['ok' => false, 'pesan' => 'PIN baru harus berbeda dari PIN sekarang.'];
     }
 
     simpan_pin($baru);
-    session_regenerate_id(true);
-    $_SESSION['terakhir'] = time();
+    hapus_percobaan_pin();
+    if (sudah_masuk()) {
+        $_SESSION['terakhir'] = time();
+    }
 
-    return ['ok' => true, 'pesan' => 'PIN berhasil diganti.'];
+    return ['ok' => true, 'pesan' => 'PIN aplikasi berhasil diganti.'];
+}
+
+/** Halaman admin: wajib sudah masuk sebagai admin. */
+function wajib_admin(): void
+{
+    if (!admin_sudah_masuk()) {
+        redirect('admin.php');
+    }
+    if (!admin_cek_aktif()) {
+        admin_keluar();
+        redirect('admin.php?timeout=1');
+    }
 }

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Mapel Note — service worker
+   Skapsya Note — service worker
    HANYA men-cache aset statis (CSS, JS, ikon, manifest, offline.html).
    Halaman PHP dan data materi TIDAK PERNAH di-cache agar data tetap
    terlindungi PIN.
@@ -7,7 +7,7 @@
    Setiap kali aset statis diubah, naikkan versi CACHE di bawah.
    ===================================================================== */
 
-const CACHE = 'materi-guru-v2';
+const CACHE = 'skapsya-note-v1';
 const DASAR = self.registration.scope;
 
 // Hanya berkas statis. Jangan menambahkan .php ke daftar ini.

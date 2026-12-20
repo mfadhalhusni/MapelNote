@@ -58,7 +58,7 @@ require __DIR__ . '/inc/header.php';
 
 <section class="pin">
     <div class="pin-logo"><?= ikon('buku-logo') ?></div>
-    <h1 class="pin-judul">Materi Guru</h1>
+    <h1 class="pin-judul">Skapsya Note</h1>
     <p class="pin-sub">Masukkan PIN untuk membuka</p>
 
     <form id="form-pin" class="pin-form" method="post" action="pin.php"

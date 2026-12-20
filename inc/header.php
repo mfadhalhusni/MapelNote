@@ -19,7 +19,7 @@ $tautan_kembali = $tautan_kembali ?? '';
 $judul_header   = $judul_header ?? '';
 $wadah_kelas    = $wadah_kelas ?? '';
 $kelas_body     = $kelas_body ?? '';
-$nama_aplikasi  = konfigurasi()['nama_aplikasi'] ?? 'Materi Guru';
+$nama_aplikasi  = konfigurasi()['nama_aplikasi'] ?? 'Skapsya Note';
 ?>
 <!doctype html>
 <html lang="id">
