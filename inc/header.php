@@ -32,6 +32,24 @@ $nama_aplikasi  = konfigurasi()['nama_aplikasi'] ?? 'Skapsya Note';
     <meta name="color-scheme" content="light dark">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
 
+<?php
+// Halaman terkunci (PIN, setup, login admin) tidak perlu penjaga tab.
+$layar_kunci = str_contains($kelas_body, 'layar-pin')
+    || str_contains($kelas_body, 'layar-setup')
+    || str_contains($kelas_body, 'layar-admin');
+?>
+<?php if (!$layar_kunci): ?>
+    <script nonce="<?= e(nonce_skrip()) ?>">
+        /* Tab baru (tanpa penanda sessionStorage) langsung dikunci ke halaman PIN. */
+        (function () {
+            var baru = false;
+            try { baru = !window.sessionStorage.getItem('skapsya-tab'); } catch (e) { return; }
+            if (!baru) { return; }
+            window.location.replace('pin.php?keluar=1');
+        })();
+    </script>
+<?php endif; ?>
+
     <!-- PWA -->
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">

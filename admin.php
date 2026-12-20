@@ -105,7 +105,7 @@ if ($masukAdmin) {
 
 $judul_halaman  = 'Admin';
 $tanpa_topbar   = !$masukAdmin;
-$kelas_body     = $masukAdmin ? '' : 'layar-setup';
+$kelas_body     = $masukAdmin ? 'layar-admin' : 'layar-setup';
 $tautan_kembali = $masukAdmin ? 'index.php' : '';
 $judul_header   = 'Admin';
 require __DIR__ . '/inc/header.php';

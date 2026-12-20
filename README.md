@@ -8,6 +8,7 @@ PHP 8 native + MySQL/MariaDB (PDO + prepared statement), CSS & JavaScript tanpa 
 - **Kelas X, XI, XII.** Setelah memilih mapel, pilih kelas dulu; setiap kelas punya semester Ganjil/Genap sendiri.
 - **Link per pertemuan bebas.** Satu pertemuan boleh punya 1, 2, 5 link — tambah & hapus barisnya sesuka hati.
 - **Satu PIN untuk semua pengunjung.** Disimpan sebagai `password_hash`, bukan teks biasa.
+- **Kunci otomatis.** 2 menit tanpa interaksi, membuka tab baru, atau menutup aplikasi → PIN diminta lagi.
 - **Anti tebak PIN.** Maksimal 5 kali salah per IP, lalu dikunci 15 menit.
 - **Data aman dari cache.** Service worker hanya menyimpan aset statis, halaman PHP tidak pernah di-cache.
 
@@ -188,7 +189,7 @@ return [
 
 ### 3.7 Perbarui berkas (opsional)
 
-Saat memperbarui CSS/JS: naikkan `CACHE = 'skapsya-note-v1'` di `sw.js` (mis. menjadi `skapsya-note-v2`), lalu unggah ulang. Pengunjung akan menerima versi baru pada pembukaan berikutnya.
+Saat memperbarui CSS/JS: naikkan `CACHE = 'skapsya-note-v2'` di `sw.js` (mis. menjadi `skapsya-note-v3`), lalu unggah ulang. Pengunjung akan menerima versi baru pada pembukaan berikutnya.
 
 ---
 
@@ -223,8 +224,12 @@ Lakukan di HP (mode incognito agar bersih) dan di desktop.
 - [ ] Tunggu/bersihkan tabel `percobaan_pin` → PIN **benar** → masuk ke beranda.
 - [ ] Ketik PIN dengan **keyboard fisik** → titik terisi dan otomatis submit saat digit lengkap.
 - [ ] Tekan tombol **gembok** → kembali ke halaman PIN; tekan tombol *back* browser tidak membuka beranda.
+- [ ] **Diamkan 2 menit** tanpa menyentuh layar (tanpa scroll, tanpa ketik) → aplikasi terkunci sendiri dan PIN diminta lagi (“Aplikasi terkunci. Masukkan PIN lagi.”).
+- [ ] Pindah ke aplikasi lain **lebih dari 2 menit**, lalu kembali → langsung terkunci. Pindah sebentar (< 2 menit) lalu kembali → tetap terbuka.
+- [ ] **Buka tab baru** ke alamat aplikasi (`index.php`) → tab itu langsung terkunci, PIN diminta; tab lama ikut terkunci pada aksi berikutnya.
+- [ ] **Muat ulang** halaman di tab yang sama → tetap terbuka (tidak minta PIN), karena tab itu sudah ditandai.
 - [ ] **Tutup browser/aplikasi** lalu buka lagi → PIN diminta lagi (cookie sesi tanpa masa berlaku).
-- [ ] Diamkan 30 menit lalu muat ulang halaman → diminta PIN lagi (pesan “Sesi berakhir…”).
+- [ ] Biarkan tab tersembunyi lama sekali (mis. ganti perangkat/laptop sleep) lalu muat ulang → diminta PIN lagi (pesan “Sesi berakhir…”).
 - [ ] Pindah ke aplikasi lain > 5 menit lalu kembali → otomatis terkunci.
 - [ ] `setup.php` setelah PIN ada → halaman “Setup sudah selesai”. Hapus berkasnya dari server.
 
@@ -303,7 +308,9 @@ mapel (1) ──< materi (banyak) ──< tautan (banyak)
 - Menghapus materi atau mapel juga menghapus turunannya (foreign key `ON DELETE CASCADE` + penghapusan eksplisit di API agar tetap aman bila foreign key dimatikan).
 
 ### Sesi dan PIN
-- `session.cookie_lifetime = 0` (cookie sesi hilang saat browser ditutup), `SessionIdle` 30 menit.
+- `session.cookie_lifetime = 0` (cookie sesi hilang saat browser ditutup), idle sesi server 30 menit (`SESI_IDLE_DETIK`).
+- **Kunci otomatis di sisi klien:** 2 menit tanpa interaksi (sentuh, ketik, gulir, gerak kursor) → halaman diarahkan ke `pin.php?keluar=1` yang menghancurkan sesi. Timer berjalan juga saat tab tersembunyi, jadi kembali setelah >2 menit langsung terkunci.
+- **Per tab:** setiap tab menyimpan penanda di `sessionStorage` (`skapsya-tab`). Tab baru tidak punya penanda → langsung dikunci (`inc/header.php` + `assets/js/app.js`). Muat ulang di tab yang sama tetap terbuka. Halaman PIN, setup, dan panel admin dikecualikan karena sudah punya kunci sendiri.
 - Cookie `HttpOnly`, `SameSite=Strict`, dan `Secure` otomatis saat HTTPS.
 - `session_regenerate_id(true)` setiap login PIN, login admin, dan ganti kredensial (mencegah session fixation).
 - PIN disimpan di tabel `pengaturan` (`pin_hash` = hasil `password_hash`, `pin_panjang` = 4–6).
@@ -314,7 +321,7 @@ mapel (1) ──< materi (banyak) ──< tautan (banyak)
 - Semua output di-escape dengan `htmlspecialchars(ENT_QUOTES)`.
 - Semua query memakai PDO prepared statement; input divalidasi & dibatasi panjangnya di server.
 - Hanya skema `http`/`https` yang diterima untuk link; atribut `target="_blank"` selalu berpasangan dengan `rel="noopener noreferrer"`.
-- Header: `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, dan CSP.
+- Header: `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, dan CSP (`script-src 'self' 'nonce-…'`; nonce dibuat acak per permintaan di `nonce_skrip()` sehingga penjaga tab boleh berupa skrip inline).
 - `inc/` dan `sql/` diblokir lewat `.htaccess` folder + aturan rewrite di root.
 
 ### Service worker
@@ -332,6 +339,8 @@ mapel (1) ──< materi (banyak) ──< tautan (banyak)
 | Batas PIN salah / durasi kunci | konstanta `PIN_MAKS_SALAH`, `PIN_JENDELA_DETIK` di `inc/auth.php` |
 | Batas login admin salah / sesi admin | konstanta `ADMIN_MAKS_SALAH`, `ADMIN_JENDELA_DETIK`, `ADMIN_IDLE_DETIK` di `inc/auth.php` |
 | Batas idle sesi | konstanta `SESI_IDLE_DETIK` di `inc/auth.php` |
+| Kunci otomatis 2 menit | konstanta `BATAS_IDLE` di `assets/js/app.js` (satuan milidetik) |
+| Nama penanda tab | konstanta `KUNCI_TOKEN` di `assets/js/app.js` **dan** skrip penjaga di `inc/header.php` |
 | Nama aplikasi | `nama_aplikasi` di `inc/config.php` **dan** `name`/`short_name` di `manifest.json`; judul tiap halaman diambil dari `inc/header.php` & `pin.php`, teks `offline.html` |
 
 ---

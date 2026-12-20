@@ -17,6 +17,16 @@ function e($nilai): string
     return htmlspecialchars((string) $nilai, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** Nonce sekali pakai untuk skrip inline yang diizinkan CSP. */
+function nonce_skrip(): string
+{
+    static $nonce = '';
+    if ($nonce === '') {
+        $nonce = base64_encode(random_bytes(16));
+    }
+    return $nonce;
+}
+
 /** Kirim header keamanan dasar (aman dipanggil berkali-kali). */
 function header_keamanan(): void
 {
@@ -35,7 +45,7 @@ function header_keamanan(): void
         . "img-src 'self' data:; "
         . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         . "font-src 'self' https://fonts.gstatic.com data:; "
-        . "script-src 'self'; worker-src 'self'; "
+        . "script-src 'self' 'nonce-" . nonce_skrip() . "'; worker-src 'self'; "
         . "connect-src 'self'; manifest-src 'self'; "
         . "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     );

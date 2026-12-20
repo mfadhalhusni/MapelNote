@@ -9,7 +9,7 @@
    4. Form (mapel, materi, ganti PIN) + baris link yang bisa ditambah
    5. Aksi item materi (buka, salin, urutan, ubah, hapus)
    6. Pencarian instan di beranda
-   7. Kunci otomatis (tombol gembok + visibilitychange 5 menit)
+   7. Kunci otomatis (2 menit tanpa interaksi, tab baru, tombol gembok)
    8. Service worker
    ===================================================================== */
 (function () {
@@ -261,6 +261,7 @@
             aturKeypad(true);
 
             api('api/pin_cek.php', { pin: nilaiPin }).then(function () {
+                tandaiTab();
                 window.location.href = 'index.php';
             }).catch(function (galat) {
                 sedangKirim = false;
@@ -817,49 +818,66 @@
     }
 
     /* -----------------------------------------------------------------
-       7. Kunci otomatis
+       7. Kunci otomatis: 2 menit tanpa interaksi, tab baru, tombol gembok
        ----------------------------------------------------------------- */
 
-    /** Hancurkan sesi lalu kembali ke halaman PIN. */
-    function kunciSekarang() {
-        if (body.classList.contains('layar-pin') || body.classList.contains('layar-setup')) { return; }
+    var BATAS_IDLE  = 2 * 60 * 1000; // 2 menit tanpa interaksi
+    var KUNCI_TOKEN = 'skapsya-tab'; // penanda bahwa tab ini sudah dibuka
 
-        var fd = new FormData();
-        fd.append('csrf', CSRF);
+    var halamanKunci = body.classList.contains('layar-pin')
+        || body.classList.contains('layar-setup')
+        || body.classList.contains('layar-admin');
 
-        fetch('api/logout.php', {
-            method: 'POST',
-            body: fd,
-            credentials: 'same-origin',
-            keepalive: true,
-            headers: { 'X-CSRF-Token': CSRF }
-        }).catch(function () { /* tetap lanjut ke halaman PIN */ })
-            .finally(function () {
-                window.location.href = 'pin.php?keluar=1';
-            });
+    /** Simpan penanda tab: muat ulang di tab yang sama tidak mengunci. */
+    function tandaiTab() {
+        try { window.sessionStorage.setItem(KUNCI_TOKEN, '1'); } catch (e) { /* mode privat */ }
     }
 
-    Array.prototype.forEach.call(doc.querySelectorAll('[data-kunci]'), function (tombol) {
-        tombol.addEventListener('click', function (ev) {
-            ev.preventDefault();
-            kunciSekarang();
-        });
-    });
+    /** Buang penanda tab, lalu buka halaman PIN (sesi ikut dihancurkan). */
+    function kunciSekarang() {
+        if (halamanKunci) { return; }
+        try { window.sessionStorage.removeItem(KUNCI_TOKEN); } catch (e) { /* abaikan */ }
+        window.location.replace('pin.php?keluar=1');
+    }
 
-    // Jika halaman/aplikasi tersembunyi lebih dari 5 menit -> kunci.
-    var sembunyiSejak = 0;
-    var BATAS_SEMBUNYI = 5 * 60 * 1000;
+    if (!halamanKunci) {
+        var aktivitasTerakhir = Date.now();
+        var sudahDikunci = false;
 
-    doc.addEventListener('visibilitychange', function () {
-        if (doc.visibilityState === 'hidden') {
-            sembunyiSejak = Date.now();
-        } else if (sembunyiSejak && Date.now() - sembunyiSejak > BATAS_SEMBUNYI) {
-            sembunyiSejak = 0;
-            kunciSekarang();
-        } else {
-            sembunyiSejak = 0;
+        /** Catat interaksi terakhir (sentuh, ketik, geser, gulir, fokus). */
+        function catatAktivitas() { aktivitasTerakhir = Date.now(); }
+
+        ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'input', 'focus', 'touchstart', 'touchmove']
+            .forEach(function (nama) {
+                doc.addEventListener(nama, catatAktivitas, { passive: true, capture: true });
+            });
+
+        /** Kunci bila sudah lewat BATAS_IDLE sejak interaksi terakhir. */
+        function periksaIdle() {
+            if (sudahDikunci) { return; }
+            if (Date.now() - aktivitasTerakhir >= BATAS_IDLE) {
+                sudahDikunci = true;
+                kunciSekarang();
+            }
         }
-    });
+
+        // Diperiksa berkala supaya tab yang tersembunyi pun ikut terkunci.
+        window.setInterval(periksaIdle, 5000);
+
+        // Begitu tab terlihat lagi (mis. balik dari aplikasi lain), periksa langsung.
+        doc.addEventListener('visibilitychange', function () {
+            if (doc.visibilityState === 'hidden') { return; }
+            periksaIdle();
+        });
+
+        // Tombol gembok di topbar.
+        Array.prototype.forEach.call(doc.querySelectorAll('[data-kunci]'), function (tombol) {
+            tombol.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                kunciSekarang();
+            });
+        });
+    }
 
     // Hapus mapel
     Array.prototype.forEach.call(doc.querySelectorAll('[data-hapus-mapel]'), function (tombol) {

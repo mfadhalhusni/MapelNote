@@ -13,6 +13,11 @@ if (!pin_sudah_ada()) {
     redirect('setup.php');
 }
 
+// Tombol gembok, tab baru, atau 2 menit tanpa interaksi -> kunci sekarang.
+if (isset($_GET['keluar'])) {
+    keluar();
+}
+
 // Sudah terbuka dan sesi masih aktif -> langsung ke beranda.
 if (sudah_masuk()) {
     if (cek_aktif()) {
@@ -38,7 +43,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 if ($pesan === '') {
     if (isset($_GET['timeout'])) {
-        $pesan = 'Sesi berakhir karena 30 menit tanpa aktivitas.';
+        $pesan = 'Sesi berakhir. Masukkan PIN lagi.';
     } elseif (isset($_GET['keluar'])) {
         $pesan = 'Aplikasi terkunci. Masukkan PIN lagi.';
     }
@@ -98,7 +103,8 @@ require __DIR__ . '/inc/header.php';
         </noscript>
     </form>
 
-    <p class="pin-catatan">PIN diminta lagi setiap kali aplikasi ditutup.</p>
+    <p class="pin-catatan">PIN diminta lagi setiap 2 menit tanpa aktivitas, saat membuka tab baru,
+        atau saat aplikasi ditutup.</p>
 </section>
 
 <noscript>
