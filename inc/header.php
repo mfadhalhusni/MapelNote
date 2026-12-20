@@ -45,7 +45,7 @@ $nama_aplikasi  = konfigurasi()['nama_aplikasi'] ?? 'Skapsya Note';
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/app.css">
+    <link rel="stylesheet" href="assets/css/app.css?v=<?= e(versi_aset('assets/css/app.css')) ?>">
 </head>
 <body class="<?= e($kelas_body) ?>">
 <a class="lewati" href="#konten">Lewati ke konten</a>

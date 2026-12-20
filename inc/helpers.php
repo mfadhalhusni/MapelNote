@@ -17,6 +17,18 @@ function e($nilai): string
     return htmlspecialchars((string) $nilai, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/**
+ * Versi aset statis (detik ubah berkas). Dipakai sebagai ?v= pada <link>/<script>
+ * agar browser & service worker tidak memakai berkas lama setelah upload.
+ */
+function versi_aset(string $jalur): string
+{
+    $penuh = dirname(__DIR__) . '/' . ltrim($jalur, '/');
+    $waktu = @filemtime($penuh);
+
+    return $waktu ? (string) $waktu : '1';
+}
+
 /** Kirim header keamanan dasar (aman dipanggil berkali-kali). */
 function header_keamanan(): void
 {

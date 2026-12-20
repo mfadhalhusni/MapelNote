@@ -20,6 +20,6 @@
 <!-- Toast (mis. "Link disalin") -->
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="assets/js/app.js" defer></script>
+<script src="assets/js/app.js?v=<?= e(versi_aset('assets/js/app.js')) ?>" defer></script>
 </body>
 </html>

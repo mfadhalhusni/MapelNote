@@ -189,7 +189,7 @@ return [
 
 ### 3.7 Perbarui berkas (opsional)
 
-Saat memperbarui CSS/JS: naikkan `CACHE = 'skapsya-note-v3'` di `sw.js` (mis. menjadi `skapsya-note-v4`), lalu unggah ulang. Pengunjung akan menerima versi baru pada pembukaan berikutnya.
+Saat memperbarui CSS/JS: naikkan `CACHE = 'skapsya-note-v4'` di `sw.js` (mis. menjadi `skapsya-note-v5`), lalu unggah ulang. Tautan aset memakai `?v=` otomatis dari `versi_aset()`, jadi pengunjung langsung menerima berkas baru. Pengunjung akan menerima versi baru pada pembukaan berikutnya.
 
 ---
 
@@ -351,7 +351,8 @@ mapel (1) ──< materi (banyak) ──< tautan (banyak)
 | “Tidak dapat terhubung ke database.” | Cek `db_nama`/`db_user` (harus lengkap dengan awalan akun cPanel), sandi, dan bahwa user sudah ditambahkan ke database dengan ALL PRIVILEGES. |
 | Halaman putih tanpa pesan | Aktifkan `display_errors` sementara di `php.ini` cPanel, atau periksa **Errors** di cPanel. Detail error juga ditulis ke `error_log`. |
 | PWA tidak bisa di-install | Pastikan HTTPS aktif (AutoSSL) dan `manifest.json` terbuka tanpa error 403/404. |
-| Aset lama masih muncul setelah update | Naikkan versi `CACHE` di `sw.js`, lalu *hard reload*. |
+| Aset lama masih muncul setelah update | Naikkan versi `CACHE` di `sw.js`, lalu *hard reload*. Tautan `<link>`/`<script>` sekarang memakai `?v=<waktu ubah berkas>` (`versi_aset()`) sehingga versi baru langsung dipakai. |
+| Kunci 2 menit tidak jalan | Browser masih memakai `app.js` lama. Buka **DevTools → Console**; kalau TIDAK muncul `[Skapsya Note] Kunci otomatis aktif: 120 detik tanpa interaksi.` berarti berkas `assets/js/app.js` belum terunggah/tertimpa. Pastikan juga Anda tidak sedang di halaman PIN atau panel `/admin` (keduanya memang tidak auto-kunci). |
 | PIN lupa | Buka phpMyAdmin → tabel `pengaturan` → hapus baris `pin_hash` dan `pin_panjang` → unggah ulang `setup.php` → buat PIN baru → **hapus lagi** `setup.php`. |
 | Terkunci 15 menit karena salah PIN | Tunggu 15 menit, atau hapus baris di tabel `percobaan_pin` lewat phpMyAdmin. |
 | Lupa sandi admin | `/admin` tetap bisa dibuka. Buka phpMyAdmin → tabel `pengaturan` → hapus baris `admin_user` dan `admin_sandi` → `/admin` kembali menampilkan form **Buat akun admin** (butuh PIN aplikasi). |

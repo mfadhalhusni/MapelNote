@@ -870,6 +870,12 @@
                 kunciSekarang();
             });
         });
+
+        // Penanda versi di Console: memudahkan memastikan app.js baru benar-benar termuat.
+        if (window.console && window.console.info) {
+            window.console.info('[Skapsya Note] Kunci otomatis aktif: '
+                + (BATAS_IDLE / 1000) + ' detik tanpa interaksi.');
+        }
     }
 
     // Hapus mapel
