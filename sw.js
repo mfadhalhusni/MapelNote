@@ -7,7 +7,7 @@
    Setiap kali aset statis diubah, naikkan versi CACHE di bawah.
    ===================================================================== */
 
-const CACHE = 'skapsya-note-v2';
+const CACHE = 'skapsya-note-v3';
 const DASAR = self.registration.scope;
 
 // Hanya berkas statis. Jangan menambahkan .php ke daftar ini.

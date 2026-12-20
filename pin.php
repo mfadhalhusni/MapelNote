@@ -13,7 +13,7 @@ if (!pin_sudah_ada()) {
     redirect('setup.php');
 }
 
-// Tombol gembok, tab baru, atau 2 menit tanpa interaksi -> kunci sekarang.
+// Tombol gembok atau 2 menit tanpa interaksi -> kunci sekarang.
 // Sesi lama dihancurkan, lalu sesi baru dimulai agar token CSRF halaman PIN sah
 // (tanpa ini form PIN selalu ditolak dengan "Sesi kedaluwarsa").
 if (isset($_GET['keluar'])) {
@@ -106,8 +106,7 @@ require __DIR__ . '/inc/header.php';
         </noscript>
     </form>
 
-    <p class="pin-catatan">PIN diminta lagi setiap 2 menit tanpa aktivitas, saat membuka tab baru,
-        atau saat aplikasi ditutup.</p>
+    <p class="pin-catatan">PIN diminta lagi setiap 2 menit tanpa aktivitas atau saat aplikasi ditutup.</p>
 </section>
 
 <noscript>

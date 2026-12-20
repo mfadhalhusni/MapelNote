@@ -9,7 +9,7 @@
    4. Form (mapel, materi, ganti PIN) + baris link yang bisa ditambah
    5. Aksi item materi (buka, salin, urutan, ubah, hapus)
    6. Pencarian instan di beranda
-   7. Kunci otomatis (2 menit tanpa interaksi, tab baru, tombol gembok)
+   7. Kunci otomatis (2 menit tanpa interaksi + tombol gembok)
    8. Service worker
    ===================================================================== */
 (function () {
@@ -261,7 +261,6 @@
             aturKeypad(true);
 
             api('api/pin_cek.php', { pin: nilaiPin }).then(function () {
-                tandaiTab();
                 window.location.href = 'index.php';
             }).catch(function (galat) {
                 sedangKirim = false;
@@ -818,23 +817,15 @@
     }
 
     /* -----------------------------------------------------------------
-       7. Kunci otomatis: 2 menit tanpa interaksi, tab baru, tombol gembok
+       7. Kunci otomatis: 2 menit tanpa interaksi + tombol gembok
        ----------------------------------------------------------------- */
 
-    var BATAS_IDLE  = 2 * 60 * 1000; // 2 menit tanpa interaksi
-    var KUNCI_TOKEN = 'skapsya-tab'; // penanda bahwa tab ini sudah dibuka
+    var BATAS_IDLE = 2 * 60 * 1000; // 2 menit tanpa interaksi
 
+    // Halaman PIN/setup/panel admin tidak ikut dikunci di sini.
     var halamanKunci = body.classList.contains('layar-pin')
         || body.classList.contains('layar-setup')
         || body.classList.contains('layar-admin');
-
-    /**
-     * Simpan penanda tab: muat ulang di tab yang sama tidak mengunci, sedangkan
-     * tab baru (tanpa penanda) dikunci oleh skrip penjaga di inc/header.php.
-     */
-    function tandaiTab() {
-        try { window.sessionStorage.setItem(KUNCI_TOKEN, '1'); } catch (e) { /* mode privat */ }
-    }
 
     /** Buka halaman PIN; sesi dihancurkan server sehingga PIN wajib dimasukkan lagi. */
     function kunciSekarang() {
