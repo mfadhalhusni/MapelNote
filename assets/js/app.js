@@ -828,15 +828,17 @@
         || body.classList.contains('layar-setup')
         || body.classList.contains('layar-admin');
 
-    /** Simpan penanda tab: muat ulang di tab yang sama tidak mengunci. */
+    /**
+     * Simpan penanda tab: muat ulang di tab yang sama tidak mengunci, sedangkan
+     * tab baru (tanpa penanda) dikunci oleh skrip penjaga di inc/header.php.
+     */
     function tandaiTab() {
         try { window.sessionStorage.setItem(KUNCI_TOKEN, '1'); } catch (e) { /* mode privat */ }
     }
 
-    /** Buang penanda tab, lalu buka halaman PIN (sesi ikut dihancurkan). */
+    /** Buka halaman PIN; sesi dihancurkan server sehingga PIN wajib dimasukkan lagi. */
     function kunciSekarang() {
         if (halamanKunci) { return; }
-        try { window.sessionStorage.removeItem(KUNCI_TOKEN); } catch (e) { /* abaikan */ }
         window.location.replace('pin.php?keluar=1');
     }
 

@@ -45,6 +45,9 @@ $layar_kunci = str_contains($kelas_body, 'layar-pin')
             var baru = false;
             try { baru = !window.sessionStorage.getItem('skapsya-tab'); } catch (e) { return; }
             if (!baru) { return; }
+            // Tandai tab ini sekali saja. Kuncinya tetap di server (sesi dihancurkan),
+            // jadi setelah PIN benar tab ini tidak terkunci berulang.
+            try { window.sessionStorage.setItem('skapsya-tab', '1'); } catch (e) { /* abaikan */ }
             window.location.replace('pin.php?keluar=1');
         })();
     </script>

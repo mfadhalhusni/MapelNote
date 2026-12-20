@@ -14,8 +14,11 @@ if (!pin_sudah_ada()) {
 }
 
 // Tombol gembok, tab baru, atau 2 menit tanpa interaksi -> kunci sekarang.
+// Sesi lama dihancurkan, lalu sesi baru dimulai agar token CSRF halaman PIN sah
+// (tanpa ini form PIN selalu ditolak dengan "Sesi kedaluwarsa").
 if (isset($_GET['keluar'])) {
     keluar();
+    mulai_sesi();
 }
 
 // Sudah terbuka dan sesi masih aktif -> langsung ke beranda.
